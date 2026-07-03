@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Indian Bank - Dashboard</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="card">
+        <h2>Welcome, <span id="user-title">User</span></h2>
+        
+        <div class="display-box">
+            <p style="font-size: 13px; color: #718096;">Account Number: <span id="account-title" style="font-weight:600;">--------</span></p>
+            <p style="margin-top: 8px; font-size: 13px; color: #718096;">Net Balance</p>
+            <div class="balance-val">Rs.<span id="balance-title">0.00</span></div>
+        </div>
+
+        <div id="status-container"></div>
+
+        <form action="TransactionServlet" method="POST" onsubmit="return verifyTransaction()">
+            <div class="form-group">
+                <label>Transaction Type</label>
+                <select name="action" id="action-select">
+                    <option value="deposit">Deposit Funds</option>
+                    <option value="withdraw">Withdraw Funds</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Amount (Rs.)</label>
+                <input type="number" name="amount" id="amount-field" min="0.01" step="0.01" required>
+            </div>
+            <button type="submit">Process Request</button>
+        </form>
+
+        <button onclick="window.location.href='LogoutServlet'" class="logout-btn">Log Out</button>
+    </div>
+
+    <script>
+        let balanceTracker = 0.0;
+
+        async function fetchAccountDetails() {
+            try {
+                let res = await fetch('TransactionServlet');
+                if (res.status === 401) {
+                    window.location.href = 'index.html';
+                    return;
+                }
+                let data = await res.json();
+                document.getElementById('user-title').innerText = data.username;
+                document.getElementById('account-title').innerText = data.accountNum;
+                document.getElementById('balance-title').innerText = data.balance.toFixed(2);
+                balanceTracker = data.balance;
+            } catch (err) {
+                console.error("Failed parsing account JSON payload.", err);
+            }
+        }
+
+        function verifyTransaction() {
+            const flow = document.getElementById('action-select').value;
+            const value = parseFloat(document.getElementById('amount-field').value);
+
+            if (flow === 'withdraw' && value > balanceTracker) {
+                alert('Action Denied: Insufficient ledger funds available.');
+                return false;
+            }
+            return true;
+        }
+
+        const state = new URLSearchParams(window.location.search).get('status');
+        const box = document.getElementById('status-container');
+        if (state === 'success') box.innerHTML = '<div class="alert alert-success">Transaction complete!</div>';
+        if (state === 'insufficient') box.innerHTML = '<div class="alert alert-danger">Insufficient balance available.</div>';
+        if (state === 'error') box.innerHTML = '<div class="alert alert-danger">Error processing transactions database-side.</div>';
+
+        window.onload = fetchAccountDetails;
+    </script>
+</body>
+</html>
